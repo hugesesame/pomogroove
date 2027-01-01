@@ -4,7 +4,7 @@
 
 A Pomodoro timer for studying that tunes each break to how tired you feel.
 
-<img src="images/phone.png" alt="PomoGroove on a phone during a focus round in Day Mode" width="300">
+<img src="images/phone.png" alt="PomoGroove on a phone in Day Mode" width="40%"> <img src="images/phone-night.png" alt="PomoGroove on a phone in Night Mode" width="40%">
 
 ## Open It
 
