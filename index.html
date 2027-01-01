@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="day">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PomoGroove</title>
+<meta name="description" content="A Pomodoro timer for studying that tunes each break to how tired you feel.">
+<meta name="theme-color" content="#e8e8eb">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%2327272a'/%3E%3Ccircle cx='16' cy='16' r='7' fill='%23ec7440'/%3E%3Ccircle cx='16' cy='16' r='1.6' fill='%2327272a'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..700&display=swap">
+<script>
+  // Set the theme before the first paint so the page never flashes the wrong one.
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem('pomogroove.theme'); } catch (e) {}
+    if (t !== 'day' && t !== 'night') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'night' : 'day';
+    document.documentElement.dataset.theme = t;
+  })();
+</script>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #e8e8eb;
+  --panel: #ebebee;
+  --well: #dfdfe4;
+  --ink: #45454d;
+  --muted: #5f5f68;
+  --line: #a3a3ad;
+  --solid: #1d1d20;
+  --on-solid: #f6f6f8;
+  --main: #cdcdd5;
+  --main-hover: #c3c3cc;
+  --accent: #a63f0c;      /* orange for text and icons: dark enough to read */
+  --orange: #ec7440;      /* orange for surfaces: the label and the ring */
+  --knob: #f6f6f8;
+  --groove: rgba(87, 87, 95, .17);
+  --hi: rgba(255, 255, 255, .95);
+  --lo: rgba(140, 140, 156, .38);
+
+  --raised: -6px -6px 14px var(--hi), 7px 8px 18px var(--lo);
+  --raised-s: -3px -3px 7px var(--hi), 3px 4px 8px var(--lo);
+  --inset: inset 3px 3px 7px var(--lo), inset -3px -3px 7px var(--hi);
+
+  --sans: "Archivo", "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+  --disc: clamp(190px, 35dvh, 300px);
+}
+[data-theme="night"] {
+  color-scheme: dark;
+  --bg: #232326;
+  --panel: #27272a;
+  --well: #1d1d20;
+  --ink: #c8c8cf;
+  --muted: #9d9da6;
+  --line: #5e5e68;
+  --solid: #eeeef1;
+  --on-solid: #1d1d20;
+  --main: #3f3f46;
+  --main-hover: #4a4a52;
+  --accent: #f79a6b;
+  --orange: #ec7440;
+  --knob: #d5d5db;
+  --groove: rgba(238, 238, 241, .1);
+  --hi: rgba(255, 255, 255, .055);
+  --lo: rgba(0, 0, 0, .5);
+}
+
+* { box-sizing: border-box; }
+html { background: var(--bg); -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 15px/1.55 var(--sans);
+}
+h1, h2, h3, p { margin: 0; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+
+/* Buttons */
+button { font: 600 14px/1 var(--sans); color: var(--ink); border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.btn { height: 42px; padding: 0 18px; border-radius: 21px; background: var(--panel); box-shadow: var(--raised-s); white-space: nowrap; }
+.btn:active { background: var(--well); box-shadow: var(--inset); }
+.btn.main { background: var(--main); }
+.btn.main:active { background: var(--main); }
+.link { padding: 6px 0; background: none; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
+@media (hover: hover) {
+  .btn:hover, .link:hover, .key:hover .cap { color: var(--accent); }
+  .btn.main:hover { color: var(--ink); background: var(--main-hover); }
+}
+
+/* Top bar */
+header {
+  display: flex; align-items: center; gap: 12px;
+  width: 100%; max-width: 1480px; margin: 0 auto; padding: 20px 28px 0;
+}
+h1 {
+  margin-right: auto; height: 42px; padding: 0 20px; border-radius: 21px;
+  display: flex; align-items: center;
+  background: var(--panel); box-shadow: var(--raised-s);
+  font-size: 18px; line-height: 1.3; font-weight: 700; font-stretch: 125%;
+}
+.switch { display: flex; padding: 4px; border-radius: 21px; background: var(--well); box-shadow: var(--inset); }
+.switch button { height: 34px; padding: 0 15px; border-radius: 17px; background: none; color: var(--muted); }
+.switch button[aria-pressed="true"] { background: var(--panel); box-shadow: var(--raised-s); color: var(--ink); font-weight: 700; }
+
+/* Player */
+main { flex: 1; display: grid; place-items: center; padding: 28px 28px 36px; }
+.player {
+  width: 100%; max-width: 440px; padding: 24px; border-radius: 26px;
+  background: var(--panel); box-shadow: var(--raised);
+}
+.deck {
+  display: grid; place-items: center; padding: 20px; border-radius: 18px;
+  background: var(--well); box-shadow: var(--inset);
+}
+.platter { position: relative; width: var(--disc); height: var(--disc); }
+.platter svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; transform: rotate(-90deg); }
+.track, .played { fill: none; stroke-width: 2.6; }
+.track { stroke: var(--main); }
+.played { stroke: var(--orange); stroke-linecap: round; }
+.head { position: absolute; inset: 0; pointer-events: none; }
+.head::before {
+  content: ""; position: absolute; left: 50%; top: 2%; width: 18px; height: 18px; margin: -9px 0 0 -9px;
+  border-radius: 50%; background: var(--knob); box-shadow: 0 1px 4px rgba(0, 0, 0, .35);
+}
+.disc {
+  position: absolute; inset: 7.5%; border-radius: 50%;
+  background: repeating-radial-gradient(circle, transparent 0 5px, var(--groove) 5px 6px) content-box, var(--panel);
+  padding: 4%;
+  box-shadow: var(--raised);
+}
+.label {
+  position: absolute; inset: 33%; border-radius: 50%;
+  background: var(--orange); color: #1d1d20;
+  box-shadow: 0 0 0 5px var(--panel);
+  animation: spin 9s linear infinite; animation-play-state: paused;
+}
+.is-running .label { animation-play-state: running; }
+.is-break .label { background: var(--main); color: var(--ink); }
+.label b { position: absolute; left: 0; right: 0; top: 11%; text-align: center; font-size: calc(var(--disc) * .062); line-height: 1; font-stretch: 125%; }
+.label::before { content: ""; position: absolute; left: 50%; top: 50%; width: 14%; height: 14%; transform: translate(-50%, -50%); border-radius: 50%; background: var(--panel); }
+.label::after { content: ""; position: absolute; left: 50%; bottom: 11%; width: 3px; height: 15%; margin-left: -1.5px; border-radius: 2px; background: currentColor; opacity: .55; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .label { animation: none; } }
+
+.readout { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 20px; }
+.time { font-size: 68px; line-height: 1; font-weight: 700; font-stretch: 112%; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.time.long { font-size: 54px; }
+.now { text-align: right; }
+.now h2 { font-size: 19px; line-height: 1.3; font-weight: 700; font-stretch: 118%; }
+.now p { color: var(--muted); font-size: 13px; }
+
+/* Break Tuner */
+.tuner { margin-top: 20px; }
+.tuner h3 { font-size: 15px; font-weight: 600; }
+.feels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 9px; }
+.feels button { height: 56px; border-radius: 28px; background: var(--panel); box-shadow: var(--raised-s); line-height: 1.35; }
+.feels span { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+.feels button:active, .feels button[aria-pressed="true"] { background: var(--well); box-shadow: var(--inset); font-weight: 700; }
+.feels button[aria-pressed="true"] { color: var(--accent); }
+.feels button:disabled { box-shadow: none; color: var(--muted); cursor: default; text-decoration: line-through; }
+@media (hover: hover) { .feels button:not(:disabled):hover { color: var(--accent); } }
+.idea { display: flex; justify-content: space-between; align-items: center; gap: 16px; min-height: 48px; margin-top: 12px; }
+.idea .link { flex: none; }
+
+/* Transport */
+.keys { display: flex; justify-content: center; align-items: flex-start; gap: 28px; margin-top: 22px; }
+.key { display: grid; justify-items: center; padding: 0; background: none; border-radius: 18px; }
+.key i { display: grid; place-items: center; width: 56px; height: 56px; margin: 12px 0; border-radius: 50%; background: var(--panel); box-shadow: var(--raised-s); }
+.key:active i { background: var(--well); box-shadow: var(--inset); }
+.key svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.key .cap { font-size: 13px; }
+.key.play i { width: 80px; height: 80px; margin: 0 0 12px; box-shadow: var(--raised); color: var(--accent); }
+.key.play:active i { box-shadow: var(--inset); }
+.key.play svg { width: 28px; height: 28px; fill: currentColor; }
+.key.play .cap { min-width: 52px; font-weight: 700; }
+.today { margin-top: 16px; text-align: center; font-size: 13px; color: var(--muted); }
+
+/* Dialogs */
+dialog {
+  width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 28px; border: 0; border-radius: 26px;
+  background: var(--panel); color: var(--ink); box-shadow: 0 24px 70px rgba(0, 0, 0, .35); overflow: auto; overscroll-behavior: contain;
+}
+dialog::backdrop { background: rgba(29, 29, 32, .45); }
+dialog h2 { font-size: 19px; font-weight: 700; font-stretch: 118%; }
+.top { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 14px; }
+.help h3 { margin: 22px 0 4px; font-size: 15px; font-weight: 700; }
+.help p + p { margin-top: 8px; }
+.help ol, .help ul { margin: 0; padding-left: 20px; }
+.help li { padding: 2px 0; }
+.help ol + p, .help p + table { margin-top: 8px; }
+.help table { width: 100%; border-collapse: collapse; }
+.help th, .help td { padding: 5px 12px 5px 0; text-align: left; vertical-align: top; }
+.help th { font-weight: 600; }
+.help thead th { color: var(--muted); font-size: 13px; }
+.help [lang="ja"] { word-break: auto-phrase; line-height: 1.75; }
+.bottom { display: flex; justify-content: flex-end; gap: 12px; margin-top: 26px; }
+
+.field { display: grid; grid-template-columns: 1fr 96px; align-items: center; gap: 4px 16px; padding: 7px 0; }
+.field label { font-weight: 600; }
+.field small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+.field input[type="number"] {
+  width: 100%; height: 44px; padding: 0 16px; border: 1px solid transparent; border-bottom-color: var(--line); border-radius: 18px;
+  background: var(--well); box-shadow: var(--inset); color: var(--ink); font: 400 16px var(--sans); font-variant-numeric: tabular-nums;
+}
+.field input[type="number"]:focus-visible { outline-offset: 1px; }
+.field input.bad { border-color: var(--accent); }
+.field input[type="checkbox"] { justify-self: end; width: 24px; height: 24px; margin: 10px 0; accent-color: var(--accent); }
+.error { margin-top: 10px; color: var(--accent); font-weight: 600; }
+
+/* Toast */
+.toast {
+  position: fixed; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+  display: flex; align-items: center; gap: 18px; padding: 8px 20px; min-height: 46px; border-radius: 23px;
+  background: var(--solid); color: var(--on-solid); box-shadow: 0 10px 30px rgba(0, 0, 0, .28); white-space: nowrap;
+}
+.toast button { padding: 8px 0; background: none; color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+.toast :focus-visible { outline-color: var(--on-solid); }
+
+/* The mode name starts at the left edge of the Skip button: half of Start (40px) plus the gap (28px) from the center */
+@media (min-width: 621px) {
+  .readout { position: relative; }
+  .now { position: absolute; left: calc(50% + 68px); text-align: left; white-space: nowrap; }
+}
+
+/* Side by side: short, wide windows and Full Screen on a wide display */
+@media (min-width: 700px) and (max-height: 820px) {
+  .player { max-width: 860px; display: grid; grid-template-columns: auto 1fr; gap: 0 36px; align-items: center; }
+  main { padding-top: 20px; padding-bottom: 20px; }
+  .readout { margin-top: 0; }
+  :root { --disc: clamp(170px, 56dvh, 330px); }
+}
+@media (min-width: 900px) and (orientation: landscape) {
+  .full .player { max-width: 1240px; padding: 36px; display: grid; grid-template-columns: auto 1fr; gap: 0 56px; align-items: center; }
+  .full { --disc: min(62dvh, 42vw); }
+  .full .readout { margin-top: 0; }
+  .full .time { font-size: clamp(68px, 9vw, 132px); }
+  .full .time.long { font-size: clamp(54px, 7vw, 104px); }
+  .full .now { position: static; }
+  .full .readout { flex-direction: column; align-items: flex-start; }
+  .full .now { text-align: left; order: -1; }
+  .full .now h2 { font-size: 27px; }
+  .full .keys { justify-content: flex-start; }
+  .full .today { text-align: left; }
+  .full .now p, .full .idea, .full .today { font-size: 16px; }
+}
+
+@media (min-width: 700px) and (max-height: 480px) { .player { align-items: start; } }
+
+@media (max-width: 620px) {
+  :root { --disc: clamp(160px, 25dvh, 240px); }
+  header { flex-wrap: wrap; padding: 16px 16px 0; }
+  h1 { font-size: 16px; height: 42px; }
+  header .btn { flex: 1; padding: 0 12px; }
+  header .switch { order: 0; }
+  main { padding: 20px 16px 28px; place-items: start center; }
+  .player { padding: 18px; }
+  .deck { padding: 14px; }
+  .readout, .tuner, .keys { margin-top: 16px; }
+  .today { margin-top: 12px; }
+  .time { font-size: 58px; }
+  .now { margin-right: 12px; }
+  .time.long { font-size: 44px; }
+  .feels { gap: 10px; }
+  dialog { padding: 22px 18px 24px; }
+}
+@media (max-width: 350px) {
+  h1 { padding: 0 14px; }
+  .switch button { padding: 0 10px; }
+  .time { font-size: 48px; }
+  .now { margin-right: 4px; }
+  .time.long { font-size: 38px; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>PomoGroove</h1>
+  <div class="switch" role="group" aria-label="Color Mode">
+    <button type="button" data-mode="day">Day</button>
+    <button type="button" data-mode="night">Night</button>
+  </div>
+  <button class="btn" type="button" id="fullBtn">Full Screen</button>
+  <button class="btn" type="button" id="setBtn">Settings</button>
+  <button class="btn" type="button" id="helpBtn">Help</button>
+</header>
+
+<main>
+  <section class="player" id="player" aria-label="Timer">
+    <div class="deck" aria-hidden="true">
+      <div class="platter">
+        <svg viewBox="0 0 100 100">
+          <circle class="track" cx="50" cy="50" r="48"/>
+          <circle class="played" id="ring" cx="50" cy="50" r="48" pathLength="100" stroke-dasharray="0 100"/>
+        </svg>
+        <div class="head" id="head"></div>
+        <div class="disc"><div class="label"><b id="side">A</b></div></div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="readout">
+        <div class="time" id="time" role="timer">25:00</div>
+        <div class="now">
+          <h2 id="modeName">Focus</h2>
+          <p id="modeInfo">Round 1 of 4</p>
+        </div>
+      </div>
+
+      <div class="tuner" id="tuner" role="group" aria-labelledby="tunerQ" hidden>
+        <h3 id="tunerQ">How do you feel?</h3>
+        <div class="feels">
+          <button type="button" data-feel="fresh">Fresh<span></span></button>
+          <button type="button" data-feel="okay">Okay<span></span></button>
+          <button type="button" data-feel="tired">Tired<span></span></button>
+        </div>
+        <div class="idea">
+          <p id="idea" aria-live="polite"></p>
+          <button class="link" type="button" id="ideaBtn">Another Idea</button>
+        </div>
+      </div>
+
+      <div class="keys">
+        <button class="key" type="button" id="resetBtn">
+          <i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v5h5"/><path d="M4.6 10A8 8 0 1 1 4 13.5"/></svg></i><span class="cap">Reset</span>
+        </button>
+        <button class="key play" type="button" id="playBtn">
+          <i><svg viewBox="0 0 24 24" aria-hidden="true"><path id="playIcon" d=""/></svg></i><span class="cap" id="playCap">Start</span>
+        </button>
+        <button class="key" type="button" id="skipBtn">
+          <i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5.5v13l10-6.5z"/><path d="M19 5.5v13"/></svg></i><span class="cap">Skip</span>
+        </button>
+      </div>
+      <p class="today" id="today"></p>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" hidden><span id="toastText"></span><button type="button" id="undoBtn">Undo</button></div>
+
+<dialog id="setDlg" aria-labelledby="setTitle">
+  <form id="setForm" novalidate>
+    <div class="top"><h2 id="setTitle">Settings</h2></div>
+    <div class="field"><label for="f-focus">Focus<small>Minutes</small></label><input id="f-focus" name="focus" type="number" inputmode="numeric" min="1" max="180" step="1"></div>
+    <div class="field"><label for="f-fresh">Break When Fresh<small>Minutes</small></label><input id="f-fresh" name="fresh" type="number" inputmode="numeric" min="1" max="180" step="1"></div>
+    <div class="field"><label for="f-okay">Break When Okay<small>Minutes. Also used when you do not answer.</small></label><input id="f-okay" name="okay" type="number" inputmode="numeric" min="1" max="180" step="1"></div>
+    <div class="field"><label for="f-tired">Break When Tired<small>Minutes</small></label><input id="f-tired" name="tired" type="number" inputmode="numeric" min="1" max="180" step="1"></div>
+    <div class="field"><label for="f-long">Long Break<small>Minutes. Fresh is 5 shorter, Tired is 5 longer.</small></label><input id="f-long" name="long" type="number" inputmode="numeric" min="1" max="180" step="1"></div>
+    <div class="field"><label for="f-rounds">Rounds Before Long Break</label><input id="f-rounds" name="rounds" type="number" inputmode="numeric" min="1" max="12" step="1"></div>
+    <div class="field"><label for="f-auto">Start Next Focus Automatically</label><input id="f-auto" name="auto" type="checkbox"></div>
+    <div class="field"><label for="f-sound">Sound</label><input id="f-sound" name="sound" type="checkbox"></div>
+    <p class="error" id="setError" role="alert" hidden></p>
+    <div class="bottom">
+      <button class="btn" type="button" id="setCancel">Cancel</button>
+      <button class="btn main" type="submit">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="helpDlg" class="help" aria-label="Help">
+  <div id="help-en">
+    <div class="top"><h2>Help</h2><button class="link" type="button" data-help="ja" aria-label="JPN, Japanese Help">JPN</button></div>
+    <p>PomoGroove splits study time into short rounds with a break after each one. Side A of the record is for focus. Side B is for rest.</p>
+    <h3>How to Use It</h3>
+    <ol>
+      <li>Press Start and study until the chime.</li>
+      <li>Your break starts by itself. Tell PomoGroove how you feel.</li>
+      <li>Rest until the next chime, then press Start again.</li>
+    </ol>
+    <p>The orange ring shows how much of the round has passed. After four rounds you get a long break. You can change that number in Settings.</p>
+    <h3>Break Tuner</h3>
+    <p>Your answer sets the length of the break and suggests something to do away from the screen. You can change it during the break. If you do not answer, you get the Okay break.</p>
+    <table>
+      <thead><tr><th>Answer</th><th>Break</th><th>Long Break</th></tr></thead>
+      <tbody class="lens" data-unit=" min"></tbody>
+    </table>
+    <h3>Buttons</h3>
+    <ul>
+      <li><b>Reset</b> puts the current round back to its full length.</li>
+      <li><b>Skip</b> moves to the next part. A skipped focus round is not counted.</li>
+      <li><b>Settings</b> changes the lengths and the sound.</li>
+    </ul>
+    <h3>Keyboard Shortcuts</h3>
+    <table><tbody>
+      <tr><th>Space</th><td>Start or pause</td></tr>
+      <tr><th>R</th><td>Reset</td></tr>
+      <tr><th>S</th><td>Skip</td></tr>
+      <tr><th>D</th><td>Day Mode or Night Mode</td></tr>
+      <tr><th>F</th><td>Full Screen</td></tr>
+      <tr><th>?</th><td>Help</td></tr>
+    </tbody></table>
+    <h3>Your Data</h3>
+    <p>Settings and today's count stay in this browser. They are not sent anywhere. Keep this tab open while the timer runs so you can hear the chime.</p>
+    <div class="bottom"><button class="btn" type="button" data-close>Close</button></div>
+  </div>
+  <div id="help-ja" lang="ja" hidden>
+    <div class="top"><h2>ヘルプ</h2><button class="link" type="button" data-help="en" lang="en">English</button></div>
+    <p>PomoGroove は、勉強時間を短く区切り、そのたびに休憩をはさむタイマーです。レコードの Side A が勉強、Side B が休憩です。</p>
+    <h3>使い方</h3>
+    <ol>
+      <li>「Start」を押して、音が鳴るまで勉強します。</li>
+      <li>休憩は自動で始まります。今の調子を選びます。</li>
+      <li>次の音が鳴るまで休み、また「Start」を押します。</li>
+    </ol>
+    <p>オレンジの輪は、経過した時間を表します。4回勉強すると、長い休憩になります。回数は「Settings」で変えられます。</p>
+    <h3>Break Tuner（休憩の調整）</h3>
+    <p>答えに合わせて休憩の長さが決まり、画面から離れてできる過ごし方が出ます。休憩中は選び直せます。答えなければ「Okay」の長さになります。</p>
+    <table>
+      <thead><tr><th>答え</th><th>休憩</th><th>長い休憩</th></tr></thead>
+      <tbody class="lens" data-unit="分"></tbody>
+    </table>
+    <h3>ボタン</h3>
+    <ul>
+      <li><b>Reset</b>：今の時間を最初に戻します。</li>
+      <li><b>Skip</b>：次に進みます。とばした勉強は回数に数えません。</li>
+      <li><b>Settings</b>：時間の長さと音を変えます。</li>
+    </ul>
+    <h3>キーボード操作</h3>
+    <table><tbody>
+      <tr><th>Space</th><td>開始・一時停止</td></tr>
+      <tr><th>R</th><td>最初に戻す</td></tr>
+      <tr><th>S</th><td>次に進む</td></tr>
+      <tr><th>D</th><td>昼と夜の表示を切り替え</td></tr>
+      <tr><th>F</th><td>全画面</td></tr>
+      <tr><th>?</th><td>ヘルプ</td></tr>
+    </tbody></table>
+    <h3>データについて</h3>
+    <p>設定と今日の回数は、このブラウザの中だけに保存され、外部には送られません。音が聞こえるよう、使っている間はこのタブを開いたままにしてください。</p>
+    <div class="bottom"><button class="btn" type="button" data-close>閉じる</button></div>
+  </div>
+</dialog>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var all = function (sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); };
+  var root = document.documentElement;
+  var MIN = 60000;
+
+  /* ---------- Saved data (this browser only) ---------- */
+  function load(key) {
+    try { return JSON.parse(localStorage.getItem('pomogroove.' + key)); } catch (e) { return null; }
+  }
+  function save(key, value) {
+    try { localStorage.setItem('pomogroove.' + key, JSON.stringify(value)); } catch (e) {}
+  }
+
+  var LIMITS = { focus: 180, fresh: 180, okay: 180, tired: 180, long: 180, rounds: 12 };
+  var cfg = { focus: 25, fresh: 3, okay: 5, tired: 10, long: 15, rounds: 4, auto: false, sound: true };
+  var savedCfg = load('settings') || {};
+  Object.keys(cfg).forEach(function (k) {
+    var v = savedCfg[k];
+    if (k in LIMITS ? Number.isInteger(v) && v >= 1 && v <= LIMITS[k] : typeof v === 'boolean') cfg[k] = v;
+  });
+
+  function dateKey() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+  var day = load('today');
+  if (!day || !Number.isInteger(day.count)) day = { date: dateKey(), count: 0 };
+
+  /* ---------- Break Tuner ---------- */
+  var IDEAS = {
+    fresh: [
+      'Stand up and stretch your arms over your head.',
+      'Roll your shoulders back ten times.',
+      'Clear one thing off your desk.',
+      'Say out loud the main point of what you just studied.'
+    ],
+    okay: [
+      'Drink some water and look at something far away.',
+      'Open a window and take ten slow breaths.',
+      'Walk to another room and back.',
+      'Refill your glass and leave your phone where it is.'
+    ],
+    tired: [
+      'Leave the screen and take a short walk.',
+      'Lie down and close your eyes. The chime will call you back.',
+      'Wash your face with cool water.',
+      'Have a small snack away from your desk.'
+    ]
+  };
+  function breakMinutes(feel, long) {
+    if (!long) return cfg[feel];
+    return Math.max(1, cfg.long + (feel === 'fresh' ? -5 : feel === 'tired' ? 5 : 0));
+  }
+
+  /* ---------- Timer state ---------- */
+  // left: remaining ms while paused. endAt: clock time of the end while running.
+  var s = { mode: 'focus', long: false, feel: null, idea: 0, done: 0, total: cfg.focus * MIN, left: cfg.focus * MIN, running: false, endAt: 0 };
+
+  function remaining() { return s.running ? Math.max(0, s.endAt - Date.now()) : s.left; }
+  function persist() { save('session', { at: dateKey(), s: s }); }
+
+  (function restore() {
+    var o = load('session');
+    if (!o || o.at !== dateKey() || !o.s) return;
+    var p = o.s, ok = (p.mode === 'focus' || p.mode === 'break') && p.total > 0 && p.left >= 0 && p.left <= p.total && p.done >= 0;
+    if (!ok) return;
+    s.done = p.done;
+    if (p.running && p.endAt <= Date.now()) {       // It ended while the page was closed: begin with a new focus round.
+      if (p.long) s.done = 0;
+      return;
+    }
+    if (p.feel !== null && !IDEAS[p.feel]) p.feel = null;
+    s = { mode: p.mode, long: !!p.long, feel: p.feel, idea: p.idea | 0, done: p.done, total: p.total, left: p.left, running: !!p.running, endAt: p.endAt };
+  })();
+
+  function begin() { if (!s.running) { s.endAt = Date.now() + s.left; s.running = true; } }
+  function pause() { if (s.running) { s.left = remaining(); s.running = false; } }
+
+  function toFocus(run) {
+    if (s.long) s.done = 0;
+    s.mode = 'focus'; s.long = false; s.feel = null; s.running = false;
+    s.total = s.left = cfg.focus * MIN;
+    if (run) begin();
+  }
+  function toBreak(run, long) {
+    s.mode = 'break'; s.long = long; s.feel = null; s.running = false;
+    s.total = s.left = breakMinutes('okay', long) * MIN;
+    if (run) begin();
+  }
+  function checkDay() {
+    if (day.date !== dateKey()) { day = { date: dateKey(), count: 0 }; }
+  }
+  function complete() {
+    hideToast();
+    if (s.mode === 'focus') {
+      checkDay();
+      day.count++; save('today', day);
+      s.done++;
+      toBreak(true, s.done >= cfg.rounds);
+      chime([659.25, 523.25, 392]);
+    } else {
+      toFocus(cfg.auto);
+      chime([392, 523.25, 659.25]);
+    }
+    persist(); render();
+  }
+  function setFeel(feel) {
+    if (s.mode !== 'break') return;
+    var total = breakMinutes(feel, s.long) * MIN, used = s.total - remaining();
+    if (used >= total) return;
+    if (s.feel !== feel) s.idea = Math.floor(Math.random() * IDEAS[feel].length);
+    s.feel = feel; s.total = total; s.left = total - used;
+    if (s.running) s.endAt = Date.now() + s.left;
+    persist(); render();
+  }
+
+  /* ---------- Sound ---------- */
+  var ctx = null;
+  function wakeAudio() {
+    try {
+      ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+      if (ctx.state !== 'running') ctx.resume();
+    } catch (e) {}
+  }
+  function chime(notes) {
+    if (!cfg.sound || !ctx) return;
+    notes.forEach(function (hz, i) {
+      var t = ctx.currentTime + .05 + i * .32;
+      [[1, .22], [2, .05]].forEach(function (p) {
+        var o = ctx.createOscillator(), g = ctx.createGain();
+        o.frequency.value = hz * p[0];
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(p[1], t + .015);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
+        o.connect(g); g.connect(ctx.destination);
+        o.start(t); o.stop(t + 1.7);
+      });
+    });
+  }
+  // Browsers only allow sound after a click or key press. This also covers a reload mid-round.
+  ['pointerdown', 'keydown'].forEach(function (e) { addEventListener(e, wakeAudio); });
+
+  /* ---------- Drawing ---------- */
+  var PLAY = 'M7 4.5v15l12-7.5z', PAUSE = 'M7 5h3v14H7zM14 5h3v14h-3z';
+  function put(el, text) { if (el.textContent !== text) el.textContent = text; }
+  function clock(ms) {
+    var sec = Math.ceil(ms / 1000), m = Math.floor(sec / 60), r = sec % 60;
+    return (m < 10 ? '0' : '') + m + ':' + (r < 10 ? '0' : '') + r;
+  }
+  function drawTime() {
+    var left = remaining(), played = 1 - left / s.total, text = clock(left);
+    put($('time'), text);
+    $('time').classList.toggle('long', text.length > 5);
+    $('ring').setAttribute('stroke-dasharray', (played * 100).toFixed(3) + ' 100');
+    $('ring').style.visibility = played > 0 ? 'visible' : 'hidden';
+    $('head').style.transform = 'rotate(' + (played * 360).toFixed(2) + 'deg)';
+    var name = s.mode === 'focus' ? 'Focus' : 'Break', fresh = !s.running && left === s.total;
+    var title = fresh && s.mode === 'focus' ? 'PomoGroove' : text + ' ' + name + (s.running ? '' : ' (Paused)') + ' | PomoGroove';
+    if (document.title !== title) document.title = title;
+    if (s.mode === 'break') {
+      var used = s.total - left;
+      all('[data-feel]').forEach(function (b) { b.disabled = used >= breakMinutes(b.dataset.feel, s.long) * MIN; });
+    }
+  }
+  function render() {
+    var isBreak = s.mode === 'break', p = $('player'), untouched = s.left === s.total;
+    p.classList.toggle('is-break', isBreak);
+    p.classList.toggle('is-running', s.running);
+    put($('side'), isBreak ? 'B' : 'A');
+    put($('modeName'), isBreak ? (s.long ? 'Long Break' : 'Break') : 'Focus');
+    put($('modeInfo'), isBreak
+      ? (s.long ? 'Set Complete' : 'Next: Round ' + Math.min(s.done + 1, cfg.rounds) + ' of ' + cfg.rounds)
+      : 'Round ' + Math.min(s.done + 1, cfg.rounds) + ' of ' + cfg.rounds);
+    $('playIcon').setAttribute('d', s.running ? PAUSE : PLAY);
+    put($('playCap'), s.running ? 'Pause' : untouched ? 'Start' : 'Resume');
+    checkDay();
+    put($('today'), 'Done Today: ' + day.count + (day.count === 1 ? ' Round' : ' Rounds'));
+
+    $('tuner').hidden = !isBreak;
+    if (isBreak) {
+      all('[data-feel]').forEach(function (b) {
+        b.setAttribute('aria-pressed', String(b.dataset.feel === s.feel));
+        put(b.querySelector('span'), breakMinutes(b.dataset.feel, s.long) + ' Min');
+      });
+      put($('idea'), s.feel
+        ? IDEAS[s.feel][s.idea % IDEAS[s.feel].length]
+        : 'Your answer sets the length of this break.');
+      $('ideaBtn').hidden = !s.feel;
+    }
+    drawTime();
+  }
+  function tick() {
+    if (!s.running) return;
+    if (remaining() <= 0) complete(); else drawTime();
+  }
+  // A worker keeps the timer on time in background tabs, where normal page timers are slowed down.
+  try {
+    var w = new Worker(URL.createObjectURL(new Blob(['setInterval(function(){postMessage(0)},250)'], { type: 'text/javascript' })));
+    w.onmessage = tick;
+    w.onerror = function () { setInterval(tick, 250); };
+  } catch (e) { setInterval(tick, 250); }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { tick(); render(); } });
+
+  /* ---------- Controls ---------- */
+  var toastTimer = 0, undoState = null;
+  function hideToast() { clearTimeout(toastTimer); $('toast').hidden = true; undoState = null; }
+  function snapshot() { var c = Object.assign({}, s); c.left = remaining(); return c; }
+  function offerUndo(text, before) {
+    hideToast(); undoState = before;
+    $('toastText').textContent = text; $('toast').hidden = false;
+    toastTimer = setTimeout(hideToast, 8000);
+  }
+  $('undoBtn').onclick = function () {
+    if (undoState) {
+      s = undoState;
+      if (s.running) s.endAt = Date.now() + s.left;
+      persist(); render();
+    }
+    hideToast(); $('playBtn').focus();
+  };
+
+  function toggle() { if (s.running) pause(); else begin(); persist(); render(); }
+  function reset() {
+    if (!s.running && s.left === s.total) return;
+    var before = snapshot();
+    s.running = false;
+    if (s.mode === 'focus') s.total = cfg.focus * MIN;
+    s.left = s.total;
+    persist(); render();
+    offerUndo(before.mode === 'focus' ? 'Focus Reset' : 'Break Reset', before);
+  }
+  function skip() {
+    var before = snapshot();
+    if (s.mode === 'focus') toBreak(s.running, false); else toFocus(s.running);
+    persist(); render();
+    offerUndo(before.mode === 'focus' ? 'Focus Skipped' : 'Break Skipped', before);
+  }
+  $('playBtn').onclick = toggle;
+  $('resetBtn').onclick = reset;
+  $('skipBtn').onclick = skip;
+  all('[data-feel]').forEach(function (b) { b.onclick = function () { setFeel(b.dataset.feel); }; });
+  $('ideaBtn').onclick = function () { s.idea++; persist(); render(); };
+
+  /* ---------- Day / Night ---------- */
+  function setTheme(t, keep) {
+    root.dataset.theme = t;
+    document.querySelector('meta[name="theme-color"]').content = t === 'night' ? '#232326' : '#e8e8eb';
+    all('[data-mode]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.mode === t)); });
+    if (keep) try { localStorage.setItem('pomogroove.theme', t); } catch (e) {}
+  }
+  function flipTheme() { setTheme(root.dataset.theme === 'night' ? 'day' : 'night', true); }
+  all('[data-mode]').forEach(function (b) { b.onclick = function () { setTheme(b.dataset.mode, true); }; });
+  setTheme(root.dataset.theme, false);
+
+  /* ---------- Full Screen ---------- */
+  var enter = root.requestFullscreen || root.webkitRequestFullscreen;
+  var leave = document.exitFullscreen || document.webkitExitFullscreen;
+  function isFull() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+  function flipFull() {
+    if (!enter) return;
+    var r = isFull() ? leave.call(document) : enter.call(root);
+    if (r && r.catch) r.catch(function () {});
+  }
+  function onFull() { root.classList.toggle('full', isFull()); put($('fullBtn'), isFull() ? 'Exit Full Screen' : 'Full Screen'); }
+  if (!enter) $('fullBtn').hidden = true;           // iPhone browsers have no full screen for pages.
+  $('fullBtn').onclick = flipFull;
+  document.addEventListener('fullscreenchange', onFull);
+  document.addEventListener('webkitfullscreenchange', onFull);
+
+  /* ---------- Settings ---------- */
+  var form = $('setForm');
+  function openSettings() {
+    Object.keys(cfg).forEach(function (k) {
+      var f = form.elements[k];
+      if (k in LIMITS) { f.value = cfg[k]; f.classList.remove('bad'); f.removeAttribute('aria-invalid'); } else f.checked = cfg[k];
+    });
+    $('setError').hidden = true;
+    $('setDlg').showModal();
+  }
+  $('setBtn').onclick = openSettings;
+  $('setCancel').onclick = function () { $('setDlg').close(); };
+  form.onsubmit = function (e) {
+    e.preventDefault();
+    var next = {}, firstBad = null;
+    Object.keys(cfg).forEach(function (k) {
+      var f = form.elements[k];
+      if (!(k in LIMITS)) { next[k] = f.checked; return; }
+      var v = Number(f.value), bad = f.value === '' || !Number.isInteger(v) || v < 1 || v > LIMITS[k];
+      f.classList.toggle('bad', bad); f.setAttribute('aria-invalid', String(bad));
+      if (bad && !firstBad) firstBad = f;
+      next[k] = v;
+    });
+    if (firstBad) {
+      $('setError').textContent = 'Enter a whole number from 1 to ' + LIMITS[firstBad.name] + '.';
+      $('setError').hidden = false; firstBad.focus();
+      return;
+    }
+    var untouched = !s.running && s.left === s.total;
+    cfg = next; save('settings', cfg);
+    if (untouched) s.total = s.left = (s.mode === 'focus' ? cfg.focus : breakMinutes(s.feel || 'okay', s.long)) * MIN;
+    persist(); render(); $('setDlg').close();
+  };
+
+  /* ---------- Help ---------- */
+  function showHelp(lang) { $('help-en').hidden = lang !== 'en'; $('help-ja').hidden = lang !== 'ja'; $('helpDlg').scrollTop = 0; }
+  function openHelp() {
+    all('.lens').forEach(function (body) {
+      body.textContent = '';
+      [['fresh', 'Fresh'], ['okay', 'Okay'], ['tired', 'Tired']].forEach(function (f) {
+        var row = body.insertRow(), th = document.createElement('th');
+        th.textContent = f[1]; row.appendChild(th);
+        row.insertCell().textContent = breakMinutes(f[0], false) + body.dataset.unit;
+        row.insertCell().textContent = breakMinutes(f[0], true) + body.dataset.unit;
+      });
+    });
+    showHelp('en'); $('helpDlg').showModal();
+  }
+  $('helpBtn').onclick = openHelp;
+  all('[data-help]').forEach(function (b) {
+    b.onclick = function () { showHelp(b.dataset.help); document.querySelector('#help-' + b.dataset.help + ' [data-help]').focus(); };
+  });
+  all('[data-close]').forEach(function (b) { b.onclick = function () { $('helpDlg').close(); }; });
+  [$('helpDlg'), $('setDlg')].forEach(function (d) {
+    d.addEventListener('pointerdown', function (e) {        // Click outside the box to close.
+      var r = d.getBoundingClientRect();
+      if (e.target === d && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) d.close();
+    });
+  });
+
+  /* ---------- Keyboard ---------- */
+  addEventListener('keydown', function (e) {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || document.querySelector('dialog[open]')) return;
+    var k = e.key.toLowerCase();
+    if (k === ' ') {
+      if (e.target.closest && e.target.closest('button')) return;   // Space already presses a focused button.
+      e.preventDefault(); toggle();
+    }
+    else if (k === 'r') reset();
+    else if (k === 's') skip();
+    else if (k === 'd') flipTheme();
+    else if (k === 'f') flipFull();
+    else if (k === '?') openHelp();
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
