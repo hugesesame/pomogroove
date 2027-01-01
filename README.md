@@ -4,7 +4,7 @@
 
 A Pomodoro timer for studying that tunes each break to how tired you feel.
 
-![PomoGroove during a focus round in Day Mode](images/focus-day.png)
+<img src="images/phone.png" alt="PomoGroove on a phone during a focus round in Day Mode" width="300">
 
 ## Open It
 
@@ -40,7 +40,7 @@ If you do not answer, you get the Okay break. You can change the lengths in Sett
 - Help in English and Japanese
 - Layouts for phones, tablets, and computers
 
-<img src="images/phone.png" alt="PomoGroove on a phone" width="280">
+![PomoGroove on a computer in Day Mode](images/focus-day.png)
 
 ## How to Use It
 

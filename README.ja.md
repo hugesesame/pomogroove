@@ -4,7 +4,7 @@
 
 疲れ具合に合わせて休憩を変える、勉強用のポモドーロタイマーです。
 
-![Day Mode で勉強中の画面](images/focus-day.png)
+<img src="images/phone.png" alt="スマホの Day Mode で勉強中の画面" width="300">
 
 ## 開き方
 
@@ -40,7 +40,7 @@
 - 英語と日本語のヘルプ
 - スマホ、タブレット、パソコンに合わせた表示
 
-<img src="images/phone.png" alt="スマホで開いた画面" width="280">
+![パソコンの Day Mode の画面](images/focus-day.png)
 
 ## 使い方
 
