@@ -36,6 +36,7 @@ If you do not answer, you get the Okay break. You can change the lengths in Sett
 - Day Mode and Night Mode
 - Full Screen (not available on iPhone)
 - Chime and an orange band around the panel when time is up
+- Screen stays on while the timer runs (you can turn this off in Settings)
 - Undo after Reset or Skip
 - Help in English and Japanese
 - Layouts for phones, tablets, and computers

@@ -453,6 +453,7 @@ dialog h2 { font-size: 19px; font-weight: 700; font-stretch: 118%; }
     <div class="field"><label for="f-rounds">Rounds Before Long Break</label><input id="f-rounds" name="rounds" type="number" inputmode="numeric" min="1" max="12" step="1"></div>
     <div class="field"><label for="f-auto">Start Next Focus Automatically</label><input id="f-auto" name="auto" type="checkbox"></div>
     <div class="field"><label for="f-sound">Sound</label><input id="f-sound" name="sound" type="checkbox"></div>
+    <div class="field" id="awakeField"><label for="f-awake">Keep Screen On<small>While the timer runs. Uses more battery.</small></label><input id="f-awake" name="awake" type="checkbox"></div>
     <p class="error" id="setError" role="alert" hidden></p>
     <div class="bottom">
       <button class="btn" type="button" id="setCancel">Cancel</button>
@@ -483,7 +484,7 @@ dialog h2 { font-size: 19px; font-weight: 700; font-stretch: 118%; }
     <ul>
       <li><b>Reset</b> puts the current round back to its full length.</li>
       <li><b>Skip</b> moves to the next part. A skipped focus round is not counted.</li>
-      <li><b>Settings</b> changes the lengths and the sound.</li>
+      <li><b>Settings</b> changes the lengths, the sound, and whether the screen stays on.</li>
     </ul>
     <h3>Keyboard Shortcuts</h3>
     <table><tbody>
@@ -496,6 +497,8 @@ dialog h2 { font-size: 19px; font-weight: 700; font-stretch: 118%; }
     </tbody></table>
     <h3>Your Data</h3>
     <p>Settings and today's count stay in this browser. They are not sent anywhere. Keep this tab open while the timer runs so you can hear the chime.</p>
+    <h3>Keep Screen On</h3>
+    <p>Your screen stays on while the timer runs. When the timer is paused or waiting, it turns off as usual. To save battery, turn off Keep Screen On in Settings. Some browsers do not support this, and low power mode may block it.</p>
     <div class="bottom"><button class="btn" type="button" data-close>Close</button></div>
   </div>
   <div id="help-ja" lang="ja" hidden>
@@ -519,7 +522,7 @@ dialog h2 { font-size: 19px; font-weight: 700; font-stretch: 118%; }
     <ul>
       <li><b>Reset</b>：今の時間を最初に戻します。</li>
       <li><b>Skip</b>：次に進みます。とばした勉強は回数に数えません。</li>
-      <li><b>Settings</b>：時間の長さと音を変えます。</li>
+      <li><b>Settings</b>：時間の長さ、音、画面をつけたままにするかどうかを変えます。</li>
     </ul>
     <h3>キーボード操作</h3>
     <table><tbody>
@@ -532,6 +535,8 @@ dialog h2 { font-size: 19px; font-weight: 700; font-stretch: 118%; }
     </tbody></table>
     <h3>データについて</h3>
     <p>設定と今日の回数は、このブラウザの中だけに保存され、外部には送られません。音が聞こえるよう、使っている間はこのタブを開いたままにしてください。</p>
+    <h3>画面をつけたままにする</h3>
+    <p>タイマーが動いている間は、画面が消えません。一時停止中や開始待ちの時は、いつもどおり消えます。電池を節約したい時は、「Settings」の「Keep Screen On」をオフにします。対応していないブラウザや、省電力モードの時は、消えることがあります。</p>
     <div class="bottom"><button class="btn" type="button" data-close>閉じる</button></div>
   </div>
 </dialog>
@@ -553,7 +558,7 @@ dialog h2 { font-size: 19px; font-weight: 700; font-stretch: 118%; }
   }
 
   var LIMITS = { focus: 180, fresh: 180, okay: 180, tired: 180, long: 180, rounds: 12 };
-  var cfg = { focus: 25, fresh: 3, okay: 5, tired: 10, long: 15, rounds: 4, auto: false, sound: true };
+  var cfg = { focus: 25, fresh: 3, okay: 5, tired: 10, long: 15, rounds: 4, auto: false, sound: true, awake: true };
   var savedCfg = load('settings') || {};
   Object.keys(cfg).forEach(function (k) {
     var v = savedCfg[k];
@@ -686,6 +691,26 @@ dialog h2 { font-size: 19px; font-weight: 700; font-stretch: 118%; }
   // Browsers only allow sound after a click or key press. This also covers a reload mid-round.
   ['pointerdown', 'keydown'].forEach(function (e) { addEventListener(e, wakeAudio); });
 
+  /* ---------- Keep the screen on ---------- */
+  // Held only while the timer runs. Browsers drop it when the tab is hidden, so render() asks again on return.
+  var canWake = 'wakeLock' in navigator, lock = null, asking = false;
+  function keepAwake() {
+    if (!canWake) return;
+    if (!cfg.awake || !s.running || document.hidden) {
+      if (lock) { lock.release().catch(function () {}); lock = null; }
+      return;
+    }
+    if (lock || asking) return;
+    asking = true;
+    navigator.wakeLock.request('screen').then(function (l) {
+      asking = false; lock = l;
+      l.addEventListener('release', function () { if (lock === l) lock = null; });
+      keepAwake();                                  // The timer may have stopped while we waited.
+    }, function () { asking = false; });            // Refused, for example in low power mode. The next click tries again.
+  }
+  ['click', 'keydown'].forEach(function (e) { addEventListener(e, keepAwake); });
+  if (!canWake) $('awakeField').hidden = true;
+
   /* ---------- Drawing ---------- */
   var PLAY = 'M7 4.5v15l12-7.5z', PAUSE = 'M7 5h3v14H7zM14 5h3v14h-3z';
   function put(el, text) { if (el.textContent !== text) el.textContent = text; }
@@ -752,6 +777,7 @@ dialog h2 { font-size: 19px; font-weight: 700; font-stretch: 118%; }
       $('ideaBtn').hidden = !s.feel;
     }
     drawTime();
+    keepAwake();
     if (s.running && !frame) frame = requestAnimationFrame(glide);
   }
   function tick() {
