@@ -34,6 +34,7 @@
   --main-hover: #c3c3cc;
   --accent: #a63f0c;      /* orange for text and icons: dark enough to read */
   --orange: #ec7440;      /* orange for surfaces: the label and the ring */
+  --play: #ec7440;        /* Play and Pause icons */
   --knob: #f6f6f8;
   --groove: rgba(87, 87, 95, .17);
   --hi: rgba(255, 255, 255, .95);
@@ -60,6 +61,7 @@
   --main-hover: #4a4a52;
   --accent: #f79a6b;
   --orange: #ec7440;
+  --play: #f79a6b;
   --knob: #d5d5db;
   --groove: rgba(238, 238, 241, .1);
   --hi: rgba(255, 255, 255, .055);
@@ -176,7 +178,7 @@ main { flex: 1; display: grid; place-items: center; padding: 28px 28px 36px; }
 .key:active i { background: var(--well); box-shadow: var(--inset); }
 .key svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .key .cap { font-size: 13px; }
-.key.play i { width: 80px; height: 80px; margin: 0 0 12px; box-shadow: var(--raised); color: var(--accent); }
+.key.play i { width: 80px; height: 80px; margin: 0 0 12px; box-shadow: var(--raised); color: var(--play); }
 .key.play:active i { box-shadow: var(--inset); }
 .key.play svg { width: 28px; height: 28px; fill: currentColor; }
 .key.play .cap { min-width: 52px; font-weight: 700; }
@@ -691,13 +693,28 @@ dialog h2 { font-size: 19px; font-weight: 700; font-stretch: 118%; }
     var sec = Math.ceil(ms / 1000), m = Math.floor(sec / 60), r = sec % 60;
     return (m < 10 ? '0' : '') + m + ':' + (r < 10 ? '0' : '') + r;
   }
+  var ring = $('ring'), head = $('head'), drawn = -1;
+  function drawRing(played) {
+    drawn = played;
+    ring.setAttribute('stroke-dasharray', (played * 100).toFixed(4) + ' 100');
+    ring.style.visibility = played > 0 ? 'visible' : 'hidden';
+    head.style.transform = 'rotate(' + (played * 360).toFixed(3) + 'deg)';
+  }
+  // Between ticks, move the ring on every screen frame so short rounds look smooth.
+  // Long rounds move slowly, so steps too small to see are skipped to save battery.
+  var frame = 0;
+  function glide() {
+    frame = 0;
+    if (!s.running) return;
+    var played = 1 - remaining() / s.total;
+    if (Math.abs(played - drawn) * 360 >= .03) drawRing(played);
+    frame = requestAnimationFrame(glide);
+  }
   function drawTime() {
     var left = remaining(), played = 1 - left / s.total, text = clock(left);
     put($('time'), text);
     $('time').classList.toggle('long', text.length > 5);
-    $('ring').setAttribute('stroke-dasharray', (played * 100).toFixed(3) + ' 100');
-    $('ring').style.visibility = played > 0 ? 'visible' : 'hidden';
-    $('head').style.transform = 'rotate(' + (played * 360).toFixed(2) + 'deg)';
+    drawRing(played);
     var name = s.mode === 'focus' ? 'Focus' : 'Break', fresh = !s.running && left === s.total;
     var title = fresh && s.mode === 'focus' ? 'PomoGroove' : text + ' ' + name + (s.running ? '' : ' (Paused)') + ' | PomoGroove';
     if (notice) title = notice + ' | PomoGroove';
@@ -735,6 +752,7 @@ dialog h2 { font-size: 19px; font-weight: 700; font-stretch: 118%; }
       $('ideaBtn').hidden = !s.feel;
     }
     drawTime();
+    if (s.running && !frame) frame = requestAnimationFrame(glide);
   }
   function tick() {
     if (!s.running) return;
