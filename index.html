@@ -241,12 +241,19 @@ dialog h2 { font-size: 19px; font-weight: 700; font-stretch: 118%; }
   .now { position: absolute; left: calc(50% + 68px); text-align: left; white-space: nowrap; }
 }
 
-/* Side by side: short, wide windows and Full Screen on a wide display */
-@media (min-width: 700px) and (max-height: 820px) {
+/* Side by side: every landscape screen, plus short windows. Full Screen gets a larger version. */
+@media (min-width: 740px) and (max-height: 820px), (min-width: 740px) and (orientation: landscape) {
   .player { max-width: 860px; display: grid; grid-template-columns: auto 1fr; gap: 0 36px; align-items: center; }
   main { padding-top: 20px; padding-bottom: 20px; }
   .readout { margin-top: 0; }
-  :root { --disc: clamp(170px, 56dvh, 330px); }
+  :root { --disc: clamp(170px, min(56dvh, 30vw), 330px); }
+}
+@media (min-width: 740px) and (max-width: 799px) and (max-height: 820px) { .player { gap: 0 22px; padding: 18px; } }
+@media (min-width: 1100px) and (min-height: 821px) and (orientation: landscape) {
+  :root { --disc: 400px; }
+  .player { max-width: 1040px; gap: 0 48px; }
+  .time { font-size: 84px; }
+  .time.long { font-size: 68px; }
 }
 @media (min-width: 900px) and (min-height: 700px) and (orientation: landscape) {
   .full .player { max-width: 1240px; padding: 36px; display: grid; grid-template-columns: auto 1fr; gap: 0 56px; align-items: center; }
