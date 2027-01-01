@@ -112,7 +112,7 @@ h1 {
 /* Player */
 main { flex: 1; display: grid; place-items: center; padding: 28px 28px 36px; }
 .player {
-  width: 100%; max-width: 440px; padding: 24px; border-radius: 26px;
+  position: relative; width: 100%; max-width: 440px; padding: 24px; border-radius: 26px;
   background: var(--panel); box-shadow: var(--raised);
 }
 .deck {
@@ -181,6 +181,18 @@ main { flex: 1; display: grid; place-items: center; padding: 28px 28px 36px; }
 .key.play svg { width: 28px; height: 28px; fill: currentColor; }
 .key.play .cap { min-width: 52px; font-weight: 700; }
 .today { margin-top: 16px; text-align: center; font-size: 13px; color: var(--muted); }
+
+/* Time is up: an orange band around the panel and a tab on its top edge */
+.player::after {
+  content: ""; position: absolute; inset: -8px; border: 8px solid var(--orange); border-radius: 34px;
+  pointer-events: none; visibility: hidden;
+}
+.is-calling::after { visibility: visible; animation: call 1.2s ease-in-out 5; }
+@keyframes call { 50% { opacity: .2; } }
+.notice { position: absolute; z-index: 1; left: 0; right: 0; top: -4px; display: flex; justify-content: center; transform: translateY(-50%); pointer-events: none; }
+.notice span { padding: 5px 18px; border-radius: 15px; background: var(--orange); color: #1d1d20; font-size: 14px; line-height: 20px; font-weight: 700; font-stretch: 112%; white-space: nowrap; }
+.notice span:empty { display: none; }
+@media (prefers-reduced-motion: reduce) { .is-calling::after { animation: none; } }
 
 /* Dialogs */
 dialog {
@@ -294,6 +306,7 @@ dialog h2 { font-size: 19px; font-weight: 700; font-stretch: 118%; }
 
 <main>
   <section class="player" id="player" aria-label="Timer">
+    <div class="notice" role="status"><span id="notice"></span></div>
     <div class="deck" aria-hidden="true">
       <div class="platter">
         <svg viewBox="0 0 100 100">
@@ -375,6 +388,7 @@ dialog h2 { font-size: 19px; font-weight: 700; font-stretch: 118%; }
       <li>Rest until the next chime, then press Start again.</li>
     </ol>
     <p>The orange ring shows how much of the round has passed. After four rounds you get a long break. You can change that number in Settings.</p>
+    <p>When time is up, you hear a chime and an orange band appears around the panel. Click anywhere or press any key to clear it.</p>
     <h3>Break Tuner</h3>
     <p>Your answer sets the length of the break and suggests something to do away from the screen. You can change it during the break. If you do not answer, you get the Okay break.</p>
     <table>
@@ -410,6 +424,7 @@ dialog h2 { font-size: 19px; font-weight: 700; font-stretch: 118%; }
       <li>次の音が鳴るまで休み、また「Start」を押します。</li>
     </ol>
     <p>オレンジの輪は、経過した時間を表します。4回勉強すると、長い休憩になります。回数は「Settings」で変えられます。</p>
+    <p>時間が来ると、音が鳴り、パネルのまわりにオレンジの枠が出ます。画面のどこかを押すか、キーを押すと消えます。</p>
     <h3>Break Tuner（休憩の調整）</h3>
     <p>答えに合わせて休憩の長さが決まり、画面から離れてできる過ごし方が出ます。休憩中は選び直せます。答えなければ「Okay」の長さになります。</p>
     <table>
@@ -529,6 +544,12 @@ dialog h2 { font-size: 19px; font-weight: 700; font-stretch: 118%; }
   function checkDay() {
     if (day.date !== dateKey()) { day = { date: dateKey(), count: 0 }; }
   }
+  // Show that time is up. It stays until you click or press a key, or for one minute if the next part is already running.
+  var notice = '', noticeEnd = 0;
+  function call(text) { notice = text; noticeEnd = s.running ? Date.now() + MIN : Infinity; }
+  function answer() { if (notice) { notice = ''; render(); } }
+  ['pointerdown', 'keydown'].forEach(function (e) { addEventListener(e, answer); });
+
   function complete() {
     hideToast();
     if (s.mode === 'focus') {
@@ -536,9 +557,11 @@ dialog h2 { font-size: 19px; font-weight: 700; font-stretch: 118%; }
       day.count++; save('today', day);
       s.done++;
       toBreak(true, s.done >= cfg.rounds);
+      call(s.long ? 'Time for a Long Break' : 'Time for a Break');
       chime([659.25, 523.25, 392]);
     } else {
       toFocus(cfg.auto);
+      call(cfg.auto ? 'Time to Focus' : 'Break Is Over');
       chime([392, 523.25, 659.25]);
     }
     persist(); render();
@@ -595,6 +618,7 @@ dialog h2 { font-size: 19px; font-weight: 700; font-stretch: 118%; }
     $('head').style.transform = 'rotate(' + (played * 360).toFixed(2) + 'deg)';
     var name = s.mode === 'focus' ? 'Focus' : 'Break', fresh = !s.running && left === s.total;
     var title = fresh && s.mode === 'focus' ? 'PomoGroove' : text + ' ' + name + (s.running ? '' : ' (Paused)') + ' | PomoGroove';
+    if (notice) title = notice + ' | PomoGroove';
     if (document.title !== title) document.title = title;
     if (s.mode === 'break') {
       var used = s.total - left;
@@ -605,6 +629,8 @@ dialog h2 { font-size: 19px; font-weight: 700; font-stretch: 118%; }
     var isBreak = s.mode === 'break', p = $('player'), untouched = s.left === s.total;
     p.classList.toggle('is-break', isBreak);
     p.classList.toggle('is-running', s.running);
+    p.classList.toggle('is-calling', !!notice);
+    put($('notice'), notice);
     put($('side'), isBreak ? 'B' : 'A');
     put($('modeName'), isBreak ? (s.long ? 'Long Break' : 'Break') : 'Focus');
     put($('modeInfo'), isBreak
@@ -630,6 +656,7 @@ dialog h2 { font-size: 19px; font-weight: 700; font-stretch: 118%; }
   }
   function tick() {
     if (!s.running) return;
+    if (notice && Date.now() >= noticeEnd) answer();
     if (remaining() <= 0) complete(); else drawTime();
   }
   // A worker keeps the timer on time in background tabs, where normal page timers are slowed down.

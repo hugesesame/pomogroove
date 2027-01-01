@@ -35,7 +35,7 @@ If you do not answer, you get the Okay break. You can change the lengths in Sett
 - Long break after four rounds
 - Day Mode and Night Mode
 - Full Screen (not available on iPhone)
-- Chime at the end of each round and break
+- Chime and an orange band around the panel when time is up
 - Undo after Reset or Skip
 - Help in English and Japanese
 - Layouts for phones, tablets, and computers
